@@ -122,22 +122,27 @@ async function handleGenerate(req: Request, env: Env): Promise<Response> {
     parsed !== null && typeof parsed === "object" ? (parsed as UserParams) : {};
 
   // Fast steps. Each is a single short HTTP call, well under any limit.
+  console.log("STEP 1: Starting image upload");
   const imageRef = await uploadImageToSpace(image, env);
-  const eventId = await submitJob(imageRef, image.name, userParams, env);
+  console.log("STEP 2: Image uploaded:", imageRef);
 
-  // Open the SSE stream upstream. Don't consume the body, we hand it
-  // straight to the browser.
-  const upstream = await fetch(
-    `${env.HF_SPACE_BASE}/gradio_api/call/${env.HF_FN_NAME}/${eventId}`,
-    { method: "GET", headers: { Accept: "text/event-stream" } },
-  );
+  const eventId = await submitJob(imageRef, image.name, userParams, env);
+  console.log("STEP 3: Job submitted. Event ID:", eventId);
+
+  const streamUrl = `${env.HF_SPACE_BASE}/gradio_api/call/${env.HF_FN_NAME}/${eventId}`;
+  console.log("STEP 4: Opening SSE stream:", streamUrl);
+
+  const upstream = await fetch(streamUrl, {
+    method: "GET",
+    headers: { Accept: "text/event-stream" },
+  });
+
+  console.log("STEP 5: Stream response status:", upstream.status);
+
   if (!upstream.ok || !upstream.body) {
     throw new Error(`Could not open result stream (${upstream.status}).`);
   }
 
-  // Return the upstream body directly. Cloudflare will pipe it. We add the
-  // right headers so EventSource-style readers Just Work, and we disable
-  // proxy/CDN buffering so events arrive promptly.
   return new Response(upstream.body, {
     status: 200,
     headers: {

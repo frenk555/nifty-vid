@@ -288,7 +288,7 @@ async function consumeSseUntilComplete(stream: ReadableStream<Uint8Array>): Prom
 
     // SSE event boundary is a blank line. Pull off completed events, keep the
     // trailing partial chunk in the buffer for the next read.
-    const parts = buffer.split("\n\n");
+    const parts = buffer.split(/\r?\n\r?\n/);
     buffer = parts.pop() ?? "";
 
     for (const raw of parts) {
