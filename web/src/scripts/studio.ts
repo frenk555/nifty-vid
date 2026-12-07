@@ -21,7 +21,7 @@
 
 // Type-safe handle on the Worker URL injected at build time via import.meta.env.
 // Falls back to localhost so `pnpm dev` works without a .env file.
-const WORKER_URL = import.meta.env.PUBLIC_WORKER_URL || "http://localhost:8787";
+const WORKER_URL = "https://nifty-vid.yroslav57.workers.dev";
 
 // ---------- DOM lookup helpers ----------
 
@@ -418,4 +418,64 @@ function addToHistory(url: string) {
 
 // Initial UI state
 showResultState("empty");
+
+// ---------- Gemini Text to Speech ----------
+
+const ttsText = document.querySelector<HTMLTextAreaElement>("[data-tts-text]");
+const ttsButton = document.querySelector<HTMLButtonElement>("[data-tts-generate]");
+const ttsVoice = document.querySelector<HTMLSelectElement>("[data-tts-voice]");
+const ttsStyle = document.querySelector<HTMLSelectElement>("[data-tts-style]");
+const ttsStatus = document.querySelector<HTMLParagraphElement>("[data-tts-status]");
+const ttsResult = document.querySelector<HTMLDivElement>("[data-tts-result]");
+const ttsAudio = document.querySelector<HTMLAudioElement>("[data-tts-audio]");
+const ttsDownload = document.querySelector<HTMLAnchorElement>("[data-tts-download]");
+
+let ttsAudioUrl: string | null = null;
+
+ttsButton?.addEventListener("click", async () => {
+  const text = ttsText?.value.trim();
+
+  if (!text) {
+    if (ttsStatus) ttsStatus.textContent = "Please enter some text.";
+    return;
+  }
+
+  if (ttsStatus) ttsStatus.textContent = "Generating speech...";
+  ttsButton.disabled = true;
+
+  try {
+    const response = await fetch(`${WORKER_URL}/tts`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        text,
+        voice: ttsVoice?.value || "Kore",
+        style: ttsStyle?.value || "Natural, clear and friendly",
+      }),
+    });
+
+    if (!response.ok) {
+      throw new Error(await readErrorMessage(response));
+    }
+
+    const audioBlob = await response.blob();
+
+    if (ttsAudioUrl) URL.revokeObjectURL(ttsAudioUrl);
+    ttsAudioUrl = URL.createObjectURL(audioBlob);
+
+    if (ttsAudio) ttsAudio.src = ttsAudioUrl;
+    if (ttsDownload) ttsDownload.href = ttsAudioUrl;
+    ttsResult?.classList.remove("hidden");
+
+    if (ttsStatus) ttsStatus.textContent = "Speech generated successfully.";
+  } catch (error) {
+    if (ttsStatus) {
+      ttsStatus.textContent =
+        error instanceof Error ? error.message : "Speech generation failed.";
+    }
+  } finally {
+    ttsButton.disabled = false;
+  }
+});
+
 refreshGenerateButton();

@@ -36,6 +36,7 @@ export interface Env {
   readonly ALLOWED_ORIGINS: string;
   readonly HF_SPACE_BASE: string;
   readonly HF_FN_NAME: string;
+  readonly GEMINI_API_KEY: string;
 }
 
 // Default negative prompt lifted from the upstream Space's app.py. Keeping it
@@ -69,6 +70,16 @@ export default {
     if (req.method === "POST" && url.pathname === "/generate") {
       try {
         const result = await handleGenerate(req, env);
+        return withCors(result, origin, env);
+      } catch (err) {
+        const msg = err instanceof Error ? err.message : String(err);
+        return withCors(jsonResponse({ error: msg }, 500), origin, env);
+      }
+    }
+
+    if (req.method === "POST" && url.pathname === "/tts") {
+      try {
+        const result = await handleTTS(req, env);
         return withCors(result, origin, env);
       } catch (err) {
         const msg = err instanceof Error ? err.message : String(err);
@@ -295,4 +306,82 @@ function withCors(res: Response, origin: string, env: Env): Response {
   headers.set("Access-Control-Allow-Headers", "Content-Type");
   headers.set("Access-Control-Max-Age", "86400");
   return new Response(res.body, { status: res.status, statusText: res.statusText, headers });
+}
+async function handleTTS(req: Request, env: Env): Promise<Response> {
+  const body = await req.json() as {
+    text?: string;
+    voice?: string;
+    style?: string;
+  };
+
+  const text = body.text?.trim();
+
+  if (!text) {
+    return jsonResponse({ error: "Text is required" }, 400);
+  }
+
+  if (text.length > 8000) {
+    return jsonResponse({ error: "Text is too long (maximum 8000 characters)" }, 400);
+  }
+
+  const voice = body.voice || "Kore";
+  const style = body.style || "Natural, clear and friendly";
+
+const prompt = `Follow these speaking instructions silently. Do not read them aloud.
+Use this speaking style: ${style}.
+
+Now read aloud only the text between the <TEXT> and </TEXT> markers.
+Do not read the markers themselves.
+
+<TEXT>
+${text}
+</TEXT>`;
+
+  const response = await fetch(
+    "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash-tts:generateContent",
+    {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "x-goog-api-key": env.GEMINI_API_KEY,
+      },
+      body: JSON.stringify({
+        contents: [{ parts: [{ text: prompt }] }],
+        generationConfig: {
+          responseModalities: ["AUDIO"],
+          speechConfig: {
+            voiceConfig: {
+              prebuiltVoiceConfig: {
+                voiceName: voice,
+              },
+            },
+          },
+        },
+      }),
+    }
+  );
+
+  const result = await response.json() as any;
+
+  if (!response.ok) {
+    throw new Error(result.error?.message || "Gemini TTS request failed");
+  }
+
+  const audio = result.candidates?.[0]?.content?.parts?.find(
+    (part: any) => part.inlineData?.data
+  )?.inlineData;
+
+  if (!audio?.data) {
+    throw new Error("Gemini did not return audio");
+  }
+
+  const binary = atob(audio.data);
+  const bytes = Uint8Array.from(binary, (char) => char.charCodeAt(0));
+
+  return new Response(bytes, {
+    headers: {
+      "Content-Type": audio.mimeType || "audio/wav",
+      "Cache-Control": "no-store",
+    },
+  });
 }

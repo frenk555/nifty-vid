@@ -137,10 +137,65 @@
       </div>
     </div>
   </div>
+
+<div class="mt-12 border-t border-ink-700 pt-10" id="tts">
+  <h2 class="text-2xl font-semibold text-slate-100 mb-2">
+    AI Text to Speech
+  </h2>
+  <p class="text-sm text-slate-400 mb-5">
+    Convert your text into natural-sounding speech with Google Gemini AI.
+  </p>
+
+  <div class="space-y-4">
+
+<select
+  data-tts-voice
+  class="w-full rounded-md bg-ink-800 border border-ink-700 text-slate-100 px-4 py-3"
+>
+  <option value="Kore">Kore — Female</option>
+  <option value="Aoede">Aoede — Female</option>
+  <option value="Leda">Leda — Female</option>
+  <option value="Puck">Puck — Male</option>
+  <option value="Charon">Charon — Male</option>
+  <option value="Fenrir">Fenrir — Male</option>
+</select>
+
+<select
+  data-tts-style
+  class="w-full rounded-md bg-ink-800 border border-ink-700 text-slate-100 px-4 py-3"
+>
+  <option value="Natural, clear and friendly">Natural and friendly</option>
+  <option value="Calm, soft and relaxed">Calm and relaxed</option>
+  <option value="Energetic and enthusiastic">Energetic</option>
+  <option value="Professional and confident">Professional</option>
+  <option value="Warm and expressive">Warm and expressive</option>
+  <option value="Dramatic and cinematic">Dramatic</option>
+</select>
+
+
+    <textarea
+      data-tts-text
+      rows="6"
+      maxlength="8000"
+      class="w-full rounded-md bg-ink-800 border border-ink-700 text-slate-100 px-4 py-3 outline-none focus:border-mint"
+      placeholder="Enter your text here..."
+    ></textarea>
+
+    <button data-tts-generate class="btn-primary">
+      Generate speech
+    </button>
+
+    <p data-tts-status class="text-sm text-slate-400"></p>
+
+    <div data-tts-result class="hidden space-y-3">
+      <audio data-tts-audio controls class="w-full"></audio>
+      <a data-tts-download class="btn-ghost" download="gemini-speech.wav">
+        Download audio
+      </a>
+    </div>
+  </div>
+</div>
+
 </section>
 
-<script>
-  // Ship the studio's interaction logic. Astro bundles, minifies, and inlines
-  // this for us, we don't have to wire up a separate build step.
-  import "@/scripts/studio";
-</script>
+
