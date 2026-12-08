@@ -327,15 +327,8 @@ async function handleTTS(req: Request, env: Env): Promise<Response> {
   const voice = body.voice || "Kore";
   const style = body.style || "Natural, clear and friendly";
 
-const prompt = `Follow these speaking instructions silently. Do not read them aloud.
-Use this speaking style: ${style}.
+const prompt = text;
 
-Now read aloud only the text between the <TEXT> and </TEXT> markers.
-Do not read the markers themselves.
-
-<TEXT>
-${text}
-</TEXT>`;
 
   const response = await fetch(
     "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash-tts:generateContent",
